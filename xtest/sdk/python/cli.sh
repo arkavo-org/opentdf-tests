@@ -125,6 +125,29 @@ if [[ "${XT_WITH_IGNORE_KAS_ALLOWLIST:-}" == "true" ]]; then
   parent_args+=(--ignore-kas-allowlist)
 fi
 
+# otdf-python's default allowlist is the platform origin alone, so it refuses
+# key access objects on any other registered KAS (km1/km2 in test_pqc.py). The
+# go and java SDKs default to the platform's KAS registry; mirror that here
+# when the harness gives no allowlist of its own.
+registry_allowlist() {
+  [[ -n "${PLATFORMURL:-}" && -n "${KCFULLURL:-}" && -n "${CLIENTID:-}" && -n "${CLIENTSECRET:-}" ]] || return 1
+  local token
+  token=$(curl -fsS -X POST "${KCFULLURL%/}/protocol/openid-connect/token" \
+    --data-urlencode grant_type=client_credentials \
+    --data-urlencode "client_id=${CLIENTID}" \
+    --data-urlencode "client_secret=${CLIENTSECRET}" | jq -re .access_token) || return 1
+  curl -fsS -X POST "${PLATFORMURL%/}/policy.kasregistry.KeyAccessServerRegistryService/ListKeyAccessServers" \
+    -H "Authorization: Bearer ${token}" -H 'Content-Type: application/json' -d '{}' |
+    jq -re '[.keyAccessServers[]?.uri | select(. != null and . != "")] | join(",")'
+}
+if [[ "${1:-}" == "decrypt" && -z "$allowlist" && "${XT_WITH_IGNORE_KAS_ALLOWLIST:-}" != "true" ]]; then
+  if registered=$(registry_allowlist) && [[ -n "$registered" ]]; then
+    parent_args+=(--kas-allowlist "${PLATFORMURL%/},${registered}")
+  else
+    echo "warning: could not read the KAS registry; using otdf-python's default allowlist" >&2
+  fi
+fi
+
 # Base TDF only for Stage-1 (wire token may still be legacy "ztdf" from harness).
 case "$fmt" in
   tdf | base-tdf | ztdf)
