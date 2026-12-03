@@ -206,6 +206,11 @@ feature_type = Literal[
     "mechanism-secpmlkem",
     # Support for pure (non-hybrid) ML-KEM key wrapping: mlkem:768 and mlkem:1024.
     "mechanism-mlkem",
+    # Encrypt side of mlkem:768. SDKs that follow CNSA 2.0 (opentdf-rs) wrap
+    # new content to mlkem:1024 only and refuse 768, so test_mlkem_768 gates
+    # its encrypt SDK on this as well as on "mechanism-mlkem". Decrypt is not
+    # gated: the KAS unwraps 768 KAOs whatever the client.
+    "mlkem-768-encrypt",
     "ns_grants",
     "obligations",
     # Container layout per opentdf/spec: manifest.json at the zip root and the
@@ -744,6 +749,10 @@ class SDK:
                 return True
             case ("mechanism-ec-curves-384-521", "js"):
                 return False
+            case ("mlkem-768-encrypt", ("go" | "java" | "js")):
+                # These SDKs have no separate 768 switch; if they wrap pure
+                # ML-KEM at all, they wrap both sizes.
+                return self.supports("mechanism-mlkem")
             case _:
                 pass
 

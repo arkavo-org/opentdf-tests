@@ -311,13 +311,21 @@ def load_otdfctl() -> OpentdfCommandLineTool:
     """Load the otdfctl CLI tool from the SDK distribution.
 
     Attempts to load otdfctl in this order:
-    1. First head version from OTDFCTL_HEADS environment variable
-    2. Main branch version (sdk/go/dist/main/otdfctl.sh)
-    3. System-installed otdfctl
+    1. Explicit OTDFCTL_TAG selected by the CI setup action
+    2. First head version from OTDFCTL_HEADS environment variable
+    3. Main branch version (sdk/go/dist/main/otdfctl.sh)
+    4. System-installed otdfctl
 
     Returns:
         OpentdfCommandLineTool instance configured for the available otdfctl
     """
+    selected_tag = os.environ.get("OTDFCTL_TAG")
+    if selected_tag:
+        selected = f"sdk/go/dist/{selected_tag}/otdfctl.sh"
+        if os.path.isfile(selected):
+            return OpentdfCommandLineTool(selected)
+        print(f"OTDFCTL_TAG={selected_tag} but {selected} is missing; falling back")
+
     oh = os.environ.get("OTDFCTL_HEADS", "[]")
     try:
         heads = json.loads(oh)

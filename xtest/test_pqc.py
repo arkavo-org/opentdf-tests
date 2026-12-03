@@ -340,7 +340,7 @@ def test_mlkem_768_roundtrip(
     pfs = tdfs.get_platform_features()
     pfs.skip_if_unsupported("key_management", "autoconfigure", "mechanism-mlkem")
     encrypt_sdk.skip_if_unsupported(
-        "key_management", "autoconfigure", "mechanism-mlkem"
+        "key_management", "autoconfigure", "mechanism-mlkem", "mlkem-768-encrypt"
     )
     tdfs.skip_connectrpc_skew(encrypt_sdk, decrypt_sdk, pfs)
     tdfs.skip_hexless_skew(encrypt_sdk, decrypt_sdk)
