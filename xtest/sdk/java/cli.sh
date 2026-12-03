@@ -17,6 +17,7 @@
 #  XT_WITH_ASSERTION_VERIFICATION_KEYS [string] - Path to assertion verification private key file
 #  XT_WITH_ATTRIBUTES [string] - Attributes to be used for encryption
 #  XT_WITH_MIME_TYPE [string] - MIME type for the encrypted file
+#  XT_WITH_SESSION_KEY_ALGORITHM [string] - Rewrap session key algorithm for decryption (e.g. mlkem:768); overrides XT_WITH_ECWRAP
 #  XT_WITH_TARGET_MODE [string] - Target spec mode for the encrypted file
 #
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
@@ -120,6 +121,15 @@ if [ "$1" == "supports" ]; then
       exit 1
       ;;
 
+    session-key-mlkem | session-key-mlkem-768)
+      # --rewrap-key-type has long accepted "mlkem:768" as a value (its choices
+      # come from the same KeyType enum used for KAS-managed-key mechanisms),
+      # so grepping --help for it would false-positive on builds that predate
+      # KASClient actually decapsulating an ML-KEM rewrap response. Use the
+      # explicit `supports` subcommand instead.
+      java -jar "$SCRIPT_DIR"/cmdline.jar supports session-key-mlkem
+      exit $?
+      ;;
     mechanism-rsa-4096 | mechanism-ec-curves-384-521)
       # rsa4096 support in >= 0.13.0
       set -o pipefail
@@ -181,7 +191,9 @@ if [ "$1" == "encrypt" ]; then
     args+=(--policy-type="plaintext")
   fi
 else
-  if [ "$XT_WITH_ECWRAP" == 'true' ]; then
+  if [[ -n "$XT_WITH_SESSION_KEY_ALGORITHM" ]]; then
+    args+=(--rewrap-key-type="$XT_WITH_SESSION_KEY_ALGORITHM")
+  elif [ "$XT_WITH_ECWRAP" == 'true' ]; then
     args+=(--rewrap-key-type="ec:secp256r1")
   fi
 fi
