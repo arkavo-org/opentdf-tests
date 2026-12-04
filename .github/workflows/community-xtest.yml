@@ -46,9 +46,10 @@ on:
       python-ref:
         required: false
         type: string
-        # Pin upstream's spec-container fix (b-long/opentdf-python-sdk#188):
-        # reads manifest.json first, with a legacy 0.manifest.json fallback.
-        default: "42164681ddae1cc161331f835b3358dc7442052f"
+        # TODO: back to a release once b-long/opentdf-python-sdk#220 (random
+        # policy UUID, needed by the KAS audit policy_uuid checks) ships. This
+        # is that PR's head, on top of main (0.13.1, spec-container fix #188).
+        default: "18055edce1732d7f9b0829dafc8832ee3b67366d"
         description: "opentdf-python-sdk ref: 'latest' (floating release), branch, tag, or SHA"
       rust-ref:
         required: false
@@ -113,8 +114,8 @@ jobs:
       # Match workflow_dispatch's merged KAS fix; push/PR have no inputs.
       PLATFORM_REF_IN: ${{ inputs.platform-ref || 'd93702892ebf4242dd29346519cf12115c860521' }}
       OTDFCTL_REF_IN: ${{ inputs.otdfctl-ref || 'latest' }}
-      # Match workflow_dispatch's upstream spec-container fix; push/PR have no inputs.
-      PYTHON_REF_IN: ${{ inputs.python-ref || '42164681ddae1cc161331f835b3358dc7442052f' }}
+      # Match workflow_dispatch's python-ref default; push/PR have no inputs.
+      PYTHON_REF_IN: ${{ inputs.python-ref || '18055edce1732d7f9b0829dafc8832ee3b67366d' }}
       # TODO: back to 'latest' once an opentdf-rs release carries
       # arkavo-org/opentdf-rs#131 (attribute key lookup, key splits and per-KAS
       # rewrap in xtest_cli). Released versions fail go-encrypted PQ/T TDFs in
