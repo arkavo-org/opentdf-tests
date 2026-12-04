@@ -1,6 +1,8 @@
 name: '🧹 Lint PR Title'
 on:
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks it on public repositories by default,
+  # and this check needs no more than the read-only token pull_request gets.
+  pull_request:
     types:
       - opened
       - edited

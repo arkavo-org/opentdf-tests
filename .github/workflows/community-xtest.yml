@@ -880,6 +880,7 @@ jobs:
       - run: uv sync
         working-directory: otdftests/xtest
 
+      # test_mlkem_static.py skips until the OpenTDFKit release has ML-KEM (6.0.0).
       - name: Run Stage-1 community tests (swift × go)
         working-directory: otdftests/xtest
         env:
@@ -901,7 +902,7 @@ jobs:
             --focus swift \
             -m stage1 \
             -ra -v \
-            test_tdfs.py
+            test_tdfs.py test_mlkem_static.py
 
       # Dormant DPoP lane: skips until OpenTDFKit claims `supports dpop`.
       # PQ/T KEM lanes stay on ubuntu — km1 needs the containers-based action.
