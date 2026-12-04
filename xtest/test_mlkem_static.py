@@ -36,7 +36,7 @@ def test_mlkem_1024_static_key_roundtrip(
     if not in_focus & {encrypt_sdk, decrypt_sdk}:
         pytest.skip("Not in focus")
     pfs = tdfs.get_platform_features()
-    pfs.skip_if_unsupported("mechanism-mlkem")
+    pfs.skip_if_unsupported("mlkem1024-static-key")
     encrypt_sdk.skip_if_unsupported("mlkem1024-wrap")
     # An mlkem-wrapped object is only rewrapped to an ML-KEM-1024 session key.
     # The Swift SDK does that on its own; go selects it with
