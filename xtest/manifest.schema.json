@@ -52,7 +52,7 @@
               "type": {
                 "description": "The type of key access object.",
                 "type": "string",
-                "enum": ["wrapped", "remote", "ec-wrapped"]
+                "enum": ["wrapped", "remote", "ec-wrapped", "mlkem-wrapped"]
               },
               "url": {
                 "description": "A fully qualified URL pointing to a key access service responsible for managing access to the encryption keys.",
@@ -110,6 +110,11 @@
             "algorithm": {
               "description": "Algorithm used to encrypt the payload",
               "type": "string"
+            },
+            "iv": {
+              "description": "The payload's 12-byte IV, base64. Empty or absent when each segment carries its own.",
+              "type": "string",
+              "pattern": "^([A-Za-z0-9+/]{16})?$"
             },
             "isStreamable": {
               "description": "Designates whether or not the payload is streamable.",

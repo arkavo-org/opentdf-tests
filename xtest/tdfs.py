@@ -570,23 +570,34 @@ def update_payload(
     return outfile
 
 
-def validate_manifest_schema(tdf_file: Path):
-    ## Get the schema file
+def manifest_schema() -> dict[str, Any]:
+    """The one manifest schema, for every SDK and container format."""
     schema_file_path = os.getenv("SCHEMA_FILE")
     if not schema_file_path:
         raise ValueError("SCHEMA_FILE environment variable is not set or is empty.")
     elif not os.path.isfile(schema_file_path):
         raise FileNotFoundError(f"Schema file '{schema_file_path}' not found.")
     with open(schema_file_path) as schema_file:
-        schema = json.load(schema_file)
+        return json.load(schema_file)
 
+
+def validate_manifest_schema(tdf_file: Path):
     ## Load the manifest file directly from the zipfile
     with zipfile.ZipFile(tdf_file, "r") as zipped:
         with zipped.open(manifest_entry_name(zipped.namelist())) as manifest_file:
             manifest = json.load(manifest_file)
 
     ## Validate
-    jsonschema.validate(instance=manifest, schema=schema)
+    jsonschema.validate(instance=manifest, schema=manifest_schema())
+
+
+def validate_inline_manifest_schema(tdf_json_file: Path):
+    """Validate a TDF-JSON file. Its payload sits beside the manifest, not in it."""
+    manifest = json.loads(tdf_json_file.read_text())["manifest"]
+    jsonschema.validate(
+        instance=manifest["encryptionInformation"],
+        schema=manifest_schema()["properties"]["encryptionInformation"],
+    )
 
 
 def fmt_env(env: dict[str, str]) -> str:
