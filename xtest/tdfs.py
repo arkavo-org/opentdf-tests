@@ -223,6 +223,11 @@ feature_type = Literal[
     "session-key-mlkem-768",
     "ns_grants",
     "obligations",
+    # Encrypt writes an `mlkem-wrapped` key access object to the KAS's static
+    # ML-KEM-1024 key (XT_WITH_MLKEM=true) and decrypt rewraps it with an
+    # ML-KEM-1024 session key. Narrower than "mechanism-mlkem", which also
+    # implies ML-KEM-768 and attribute autoconfiguration.
+    "mlkem1024-wrap",
     # Container layout per opentdf/spec: manifest.json at the zip root and the
     # payload member named by manifest.payload.url.
     "spec-container",
@@ -315,7 +320,12 @@ class PlatformFeatureSet(BaseModel):
             if not algs:
                 algs = {
                     a
-                    for a in ("hpqt:xwing", "hpqt:secp256r1-mlkem768", "mlkem:768")
+                    for a in (
+                        "hpqt:xwing",
+                        "hpqt:secp256r1-mlkem768",
+                        "mlkem:768",
+                        "mlkem:1024",
+                    )
                     if _kas_supports_algorithm(a)
                 }
             if "hpqt:xwing" in algs:
@@ -645,6 +655,7 @@ class SDK:
         assert_value: str = "",
         policy_mode: str = "encrypted",
         target_mode: container_version | None = None,
+        mlkem: bool = False,
     ):
         use_ecwrap = container == "tdf-ecwrap"
         fmt = simple_container(container, self.sdk)
@@ -671,6 +682,8 @@ class SDK:
 
         if use_ecwrap:
             local_env |= {"XT_WITH_ECWRAP": "true"}
+        if mlkem:
+            local_env |= {"XT_WITH_MLKEM": "true"}
         logger.debug(f"enc [{' '.join([fmt_env(local_env)] + c)}]")
         env = dict(os.environ)
         env |= local_env
