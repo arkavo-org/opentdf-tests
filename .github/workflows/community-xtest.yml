@@ -116,11 +116,9 @@ jobs:
       OTDFCTL_REF_IN: ${{ inputs.otdfctl-ref || 'latest' }}
       # Match workflow_dispatch's python-ref default; push/PR have no inputs.
       PYTHON_REF_IN: ${{ inputs.python-ref || '036765ed55b2960c42e146101cf28b0ecd5d7909' }}
-      # TODO: back to 'latest' once an opentdf-rs release carries
-      # arkavo-org/opentdf-rs#131 (attribute key lookup, key splits and per-KAS
-      # rewrap in xtest_cli). Released versions fail go-encrypted PQ/T TDFs in
-      # test_pqc.py now that those cases run instead of skipping.
-      RUST_REF_IN: ${{ inputs.rust-ref || 'feat/xtest-pqc-autoconfigure' }}
+      # opentdf-rs 0.24.0+ carries the xtest_cli attribute key lookup, key
+      # splits and per-KAS rewrap that the PQ/T cases in test_pqc.py need.
+      RUST_REF_IN: ${{ inputs.rust-ref || 'latest' }}
       SWIFT_REF_IN: ${{ inputs.swift-ref || 'latest' }}
       GH_TOKEN: ${{ github.token }}
     steps:
