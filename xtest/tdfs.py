@@ -327,12 +327,7 @@ class PlatformFeatureSet(BaseModel):
             if not algs:
                 algs = {
                     a
-                    for a in (
-                        "hpqt:xwing",
-                        "hpqt:secp256r1-mlkem768",
-                        "mlkem:768",
-                        "mlkem:1024",
-                    )
+                    for a in ("hpqt:xwing", "hpqt:secp256r1-mlkem768", "mlkem:768")
                     if _kas_supports_algorithm(a)
                 }
             if "hpqt:xwing" in algs:
