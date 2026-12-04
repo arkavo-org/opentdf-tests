@@ -17,6 +17,7 @@
 #  XT_WITH_ASSERTION_VERIFICATION_KEYS [string] - Path to assertion verification private key file
 #  XT_WITH_ATTRIBUTES [string] - Attributes to be used for encryption
 #  XT_WITH_MIME_TYPE [string] - MIME type for the encrypted file
+#  XT_WITH_SESSION_KEY_ALGORITHM [string] - Rewrap session key algorithm for decryption (e.g. mlkem:768); overrides XT_WITH_ECWRAP
 #  XT_WITH_TARGET_MODE [string] - Target spec mode for the encrypted file
 #  XT_WITH_DPOP [string] - Enable DPoP token binding; value selects algorithm (e.g. ES256)
 #  XT_WITH_DPOP_KEY [string] - Path to PEM-encoded PKCS8 private key for DPoP signing
@@ -98,6 +99,15 @@ if [[ "$1" == "supports" ]]; then
     mechanism-mlkem)
       set -o pipefail
       npx $CTL encrypt --help | grep -i 'mlkem:768'
+      exit $?
+      ;;
+    session-key-mlkem | session-key-mlkem-768)
+      # --rewrapKeyType has long accepted "mlkem:768" as a choice, so grepping
+      # --help would false-positive on builds that predate decryptStreamFrom()
+      # forwarding the requested algorithm. Use the explicit supportedFeatures
+      # list from --version instead.
+      set -o pipefail
+      npx $CTL --version | jq -e '.supportedFeatures | index("session-key-mlkem")' >/dev/null
       exit $?
       ;;
     mechanism-xwing)
@@ -252,7 +262,9 @@ elif [[ "$1" == "decrypt" ]]; then
   if [[ "$XT_WITH_VERIFY_ASSERTIONS" == 'false' ]]; then
     args+=(--noVerifyAssertions)
   fi
-  if [[ "$XT_WITH_ECWRAP" == 'true' ]]; then
+  if [[ -n "$XT_WITH_SESSION_KEY_ALGORITHM" ]]; then
+    args+=(--rewrapKeyType "$XT_WITH_SESSION_KEY_ALGORITHM")
+  elif [[ "$XT_WITH_ECWRAP" == 'true' ]]; then
     args+=(--rewrapKeyType "ec:secp256r1")
   fi
   if [[ -n "$XT_WITH_KAS_ALLOW_LIST" ]]; then

@@ -17,6 +17,7 @@
 #  XT_WITH_ASSERTION_VERIFICATION_KEYS [string] - Path to assertion verification private key file
 #  XT_WITH_ATTRIBUTES [string] - Attributes to be used for encryption
 #  XT_WITH_MIME_TYPE [string] - MIME type for the encrypted file
+#  XT_WITH_SESSION_KEY_ALGORITHM [string] - Rewrap session key algorithm for decryption (e.g. mlkem:768); overrides XT_WITH_ECWRAP
 #
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 
@@ -115,6 +116,14 @@ if [ "$1" == "supports" ]; then
       "${cmd[@]}" help policy kas-registry key create | grep -iE 'mlkem:768|mlkem:1024'
       exit $?
       ;;
+    session-key-mlkem | session-key-mlkem-768)
+      # otdfctl's decrypt help enum and its --session-key-algorithm parser
+      # gained mlkem:* in the same commit (opentdf/platform#3814), so the help
+      # text is a reliable signal here. It accepts 768 and 1024 alike.
+      set -o pipefail
+      "${cmd[@]}" help decrypt | grep -iE 'mlkem:768|mlkem:1024'
+      exit $?
+      ;;
     dpop | dpop_nonce_challenge)
       set -o pipefail
       # Prefer the machine-readable feature list when otdfctl provides one;
@@ -202,7 +211,16 @@ elif [ "$1" == "decrypt" ]; then
   if [ -n "$XT_WITH_ASSERTION_VERIFICATION_KEYS" ]; then
     args+=(--with-assertion-verification-keys "$XT_WITH_ASSERTION_VERIFICATION_KEYS")
   fi
-  if [ "$XT_WITH_ECWRAP" == 'true' ]; then
+  if [[ -n "$XT_WITH_SESSION_KEY_ALGORITHM" ]]; then
+    # otdfctl quietly falls back to rsa:2048 for any value its parser doesn't
+    # know, so refuse anything this build's help doesn't list rather than let a
+    # forced run pass with the wrong session key.
+    if ! "${cmd[@]}" help decrypt | grep -F -- "$XT_WITH_SESSION_KEY_ALGORITHM" >/dev/null; then
+      echo "otdfctl does not list session key algorithm [$XT_WITH_SESSION_KEY_ALGORITHM]" >&2
+      exit 1
+    fi
+    args+=(--session-key-algorithm "$XT_WITH_SESSION_KEY_ALGORITHM")
+  elif [ "$XT_WITH_ECWRAP" == 'true' ]; then
     args+=(--session-key-algorithm "ec:secp256r1")
   fi
   if [ "$XT_WITH_VERIFY_ASSERTIONS" == 'false' ]; then

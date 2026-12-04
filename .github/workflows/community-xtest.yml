@@ -14,7 +14,7 @@
 # platform to the upstream policy-binding fix; other defaults float on `latest`.
 #
 # Stage-1 jobs also run dormant feature lanes (test_dpop.py everywhere;
-# test_pqc.py on ubuntu, where a km1 key-management KAS is started). Cases
+# test_pqc.py on ubuntu, where km1 and km2 key-management KAS are started). Cases
 # skip until an SDK claims the feature via `cli.sh supports`; results feed
 # the Feature conformance table on the Pages report.
 #
@@ -46,9 +46,10 @@ on:
       python-ref:
         required: false
         type: string
-        # Pin upstream's spec-container fix (b-long/opentdf-python-sdk#188):
-        # reads manifest.json first, with a legacy 0.manifest.json fallback.
-        default: "42164681ddae1cc161331f835b3358dc7442052f"
+        # TODO: back to a release once b-long/opentdf-python-sdk#220 (random
+        # policy UUID, needed by the KAS audit policy_uuid checks) ships. This
+        # is that PR's head, on top of main (0.13.1, spec-container fix #188).
+        default: "036765ed55b2960c42e146101cf28b0ecd5d7909"
         description: "opentdf-python-sdk ref: 'latest' (floating release), branch, tag, or SHA"
       rust-ref:
         required: false
@@ -113,8 +114,10 @@ jobs:
       # Match workflow_dispatch's merged KAS fix; push/PR have no inputs.
       PLATFORM_REF_IN: ${{ inputs.platform-ref || 'd93702892ebf4242dd29346519cf12115c860521' }}
       OTDFCTL_REF_IN: ${{ inputs.otdfctl-ref || 'latest' }}
-      # Match workflow_dispatch's upstream spec-container fix; push/PR have no inputs.
-      PYTHON_REF_IN: ${{ inputs.python-ref || '42164681ddae1cc161331f835b3358dc7442052f' }}
+      # Match workflow_dispatch's python-ref default; push/PR have no inputs.
+      PYTHON_REF_IN: ${{ inputs.python-ref || '036765ed55b2960c42e146101cf28b0ecd5d7909' }}
+      # opentdf-rs 0.24.0+ carries the xtest_cli attribute key lookup, key
+      # splits and per-KAS rewrap that the PQ/T cases in test_pqc.py need.
       RUST_REF_IN: ${{ inputs.rust-ref || 'latest' }}
       SWIFT_REF_IN: ${{ inputs.swift-ref || 'latest' }}
       GH_TOKEN: ${{ github.token }}
@@ -245,6 +248,10 @@ jobs:
       PLATFORM_TAG: ${{ needs.resolve-refs.outputs.platform-tag }}
       OTDFCTL_REF: ${{ needs.resolve-refs.outputs.go-ref }}
       GO_CHANNEL: ${{ needs.resolve-refs.outputs.go-channel }}
+      # Policy setup runs the installed go peer's otdfctl (conftest
+      # load_otdfctl), not `go run otdfctl@latest`, which stops at v0.30.0 and
+      # can't create ML-KEM keys.
+      OTDFCTL_TAG: ${{ needs.resolve-refs.outputs.go-channel }}
       FOCUS_SDK: python
 
     steps:
@@ -399,6 +406,21 @@ jobs:
           root-key: ${{ steps.km-check.outputs.root_key }}
           dpop-challenge-enabled: ${{ inputs.dpop-challenge || false }}
 
+      # km2 hosts the EC managed key paired with X-Wing in
+      # test_xwing_with_ec_roundtrip.
+      - name: Start key-management KAS (km2)
+        id: kas-km2
+        uses: opentdf/platform/test/start-additional-kas@6dd5f649347fb2314c6090ea6d090a5c673d58a6 # ci-startup-yaml-fix (opentdf/platform#3750)
+        with:
+          ec-tdf-enabled: true
+          key-management: ${{ steps.km-check.outputs.supported }}
+          kas-name: km2
+          kas-port: 8686
+          log-type: json
+          pqc-enabled: true
+          root-key: ${{ steps.km-check.outputs.root_key }}
+          dpop-challenge-enabled: ${{ inputs.dpop-challenge || false }}
+
       - name: Install xtest deps
         run: uv sync
         working-directory: otdftests/xtest
@@ -441,6 +463,7 @@ jobs:
           OTDFCTL_HEADS: ${{ steps.configure-go.outputs.heads }}
           OT_ROOT_KEY: ${{ steps.km-check.outputs.root_key }}
           KAS_KM1_LOG_FILE: "../../${{ steps.kas-km1.outputs.log-file }}"
+          KAS_KM2_LOG_FILE: "../../${{ steps.kas-km2.outputs.log-file }}"
         run: |-
           set -o pipefail
           mkdir -p test-results
@@ -508,6 +531,10 @@ jobs:
       PLATFORM_TAG: ${{ needs.resolve-refs.outputs.platform-tag }}
       OTDFCTL_REF: ${{ needs.resolve-refs.outputs.go-ref }}
       GO_CHANNEL: ${{ needs.resolve-refs.outputs.go-channel }}
+      # Policy setup runs the installed go peer's otdfctl (conftest
+      # load_otdfctl), not `go run otdfctl@latest`, which stops at v0.30.0 and
+      # can't create ML-KEM keys.
+      OTDFCTL_TAG: ${{ needs.resolve-refs.outputs.go-channel }}
       FOCUS_SDK: rust
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -640,6 +667,21 @@ jobs:
           root-key: ${{ steps.km-check.outputs.root_key }}
           dpop-challenge-enabled: ${{ inputs.dpop-challenge || false }}
 
+      # km2 hosts the EC managed key paired with X-Wing in
+      # test_xwing_with_ec_roundtrip.
+      - name: Start key-management KAS (km2)
+        id: kas-km2
+        uses: opentdf/platform/test/start-additional-kas@6dd5f649347fb2314c6090ea6d090a5c673d58a6 # ci-startup-yaml-fix (opentdf/platform#3750)
+        with:
+          ec-tdf-enabled: true
+          key-management: ${{ steps.km-check.outputs.supported }}
+          kas-name: km2
+          kas-port: 8686
+          log-type: json
+          pqc-enabled: true
+          root-key: ${{ steps.km-check.outputs.root_key }}
+          dpop-challenge-enabled: ${{ inputs.dpop-challenge || false }}
+
       - run: uv sync
         working-directory: otdftests/xtest
 
@@ -678,6 +720,7 @@ jobs:
           OTDFCTL_HEADS: ${{ steps.configure-go.outputs.heads }}
           OT_ROOT_KEY: ${{ steps.km-check.outputs.root_key }}
           KAS_KM1_LOG_FILE: "../../${{ steps.kas-km1.outputs.log-file }}"
+          KAS_KM2_LOG_FILE: "../../${{ steps.kas-km2.outputs.log-file }}"
         run: |-
           set -o pipefail
           mkdir -p test-results
@@ -727,6 +770,10 @@ jobs:
       PLATFORM_TAG: ${{ needs.resolve-refs.outputs.platform-tag }}
       OTDFCTL_REF: ${{ needs.resolve-refs.outputs.go-ref }}
       GO_CHANNEL: ${{ needs.resolve-refs.outputs.go-channel }}
+      # Policy setup runs the installed go peer's otdfctl (conftest
+      # load_otdfctl), not `go run otdfctl@latest`, which stops at v0.30.0 and
+      # can't create ML-KEM keys.
+      OTDFCTL_TAG: ${{ needs.resolve-refs.outputs.go-channel }}
       FOCUS_SDK: swift
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -817,7 +864,9 @@ jobs:
         run: |-
           ./sdk/swift/dist/main/cli.sh supports tdf || ./sdk/swift/dist/main/cli.sh supports ztdf
           ./sdk/swift/dist/main/cli.sh supports hexless
-          ! ./sdk/swift/dist/main/cli.sh supports ecwrap || exit 1
+          # OpenTDFKit 5.2.0 added ecwrap (EC-wrapped KAOs, EC session key);
+          # earlier releases don't. Report it rather than assert either way.
+          if ./sdk/swift/dist/main/cli.sh supports ecwrap; then echo "swift: ecwrap supported"; else echo "swift: ecwrap not supported"; fi
 
       - name: Platform version
         working-directory: ${{ steps.run-platform.outputs.platform-working-dir }}
@@ -915,6 +964,10 @@ jobs:
       PLATFORM_TAG: ${{ needs.resolve-refs.outputs.platform-tag }}
       OTDFCTL_REF: ${{ needs.resolve-refs.outputs.go-ref }}
       GO_CHANNEL: ${{ needs.resolve-refs.outputs.go-channel }}
+      # Policy setup runs the installed go peer's otdfctl (conftest
+      # load_otdfctl), not `go run otdfctl@latest`, which stops at v0.30.0 and
+      # can't create ML-KEM keys.
+      OTDFCTL_TAG: ${{ needs.resolve-refs.outputs.go-channel }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -1071,6 +1124,10 @@ jobs:
       PLATFORM_TAG: ${{ needs.resolve-refs.outputs.platform-tag }}
       OTDFCTL_REF: ${{ needs.resolve-refs.outputs.go-ref }}
       GO_CHANNEL: ${{ needs.resolve-refs.outputs.go-channel }}
+      # Policy setup runs the installed go peer's otdfctl (conftest
+      # load_otdfctl), not `go run otdfctl@latest`, which stops at v0.30.0 and
+      # can't create ML-KEM keys.
+      OTDFCTL_TAG: ${{ needs.resolve-refs.outputs.go-channel }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:

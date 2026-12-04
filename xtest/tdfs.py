@@ -176,6 +176,9 @@ feature_type = Literal[
     "assertion_verification",
     "attribute_traversal",
     "audit_logging",
+    # Platform: rewrap audit events record the parsed client session-key type
+    # as eventMetaData.sessionKeyType (opentdf/platform#3814, service v0.29.0).
+    "audit-session-key-type",
     "autoconfigure",
     "better-messages-2024",
     "bulk_rewrap",
@@ -206,6 +209,18 @@ feature_type = Literal[
     "mechanism-secpmlkem",
     # Support for pure (non-hybrid) ML-KEM key wrapping: mlkem:768 and mlkem:1024.
     "mechanism-mlkem",
+    # Encrypt side of mlkem:768. SDKs that follow CNSA 2.0 (opentdf-rs) wrap
+    # new content to mlkem:1024 only and refuse 768, so test_mlkem_768 gates
+    # its encrypt SDK on this as well as on "mechanism-mlkem". Decrypt is not
+    # gated: the KAS unwraps 768 KAOs whatever the client.
+    "mlkem-768-encrypt",
+    # Support for a client-generated ML-KEM key pair as the rewrap "session key"
+    # (the ephemeral key the KAS wraps its rewrap response to), as opposed to
+    # "mechanism-mlkem", which covers ML-KEM as the KAS-managed KAO wrapping key.
+    "session-key-mlkem",
+    # SDK side of an mlkem:768 session key. CNSA 2.0 SDKs (opentdf-rs) offer
+    # only mlkem:1024 and report this as unsupported.
+    "session-key-mlkem-768",
     "ns_grants",
     "obligations",
     # Container layout per opentdf/spec: manifest.json at the zip root and the
@@ -272,6 +287,11 @@ class PlatformFeatureSet(BaseModel):
         if self.semver >= (0, 10, 0):
             self.features.add("audit_logging")
 
+        # Both added by opentdf/platform#3814, released in service v0.29.0.
+        session_key_fix = self.semver >= (0, 29, 0)
+        if session_key_fix:
+            self.features.add("audit-session-key-type")
+
         # Included in service v0.11.0, (Golang SDK v0.10.0, Web-SDK v0.5.0, Java SDK n/a)
         if self.semver >= (0, 11, 0):
             self.features.add("obligations")
@@ -304,6 +324,12 @@ class PlatformFeatureSet(BaseModel):
                 self.features.add("mechanism-secpmlkem")
             if any(a.startswith("mlkem:") for a in algs):
                 self.features.add("mechanism-mlkem")
+                # The rewrap session-key ML-KEM path is gated server-side by the
+                # same Preview.MLKEMTDFEnabled flag as the KAS-managed mechanism,
+                # but that flag predates the session-key code path, so also
+                # require a release that has it.
+                if session_key_fix:
+                    self.features.add("session-key-mlkem")
 
         # DPoP capabilities via well-known. Branch builds report stale semver
         # so we probe the live endpoint instead of gating by version.
@@ -669,6 +695,7 @@ class SDK:
         expect_error: bool = False,
         kasallowlist: str = "",
         ignore_kas_allowlist: bool = False,
+        session_key_algorithm: str = "",
     ):
         fmt = simple_container(container, self.sdk)
 
@@ -685,6 +712,8 @@ class SDK:
             local_env |= {"XT_WITH_ASSERTION_VERIFICATION_KEYS": assert_keys}
         if ecwrap:
             local_env |= {"XT_WITH_ECWRAP": "true"}
+        if session_key_algorithm:
+            local_env |= {"XT_WITH_SESSION_KEY_ALGORITHM": session_key_algorithm}
         if not verify_assertions:
             local_env |= {"XT_WITH_VERIFY_ASSERTIONS": "false"}
         if kasallowlist:
@@ -744,6 +773,10 @@ class SDK:
                 return True
             case ("mechanism-ec-curves-384-521", "js"):
                 return False
+            case ("mlkem-768-encrypt", ("go" | "java" | "js")):
+                # These SDKs have no separate 768 switch; if they wrap pure
+                # ML-KEM at all, they wrap both sizes.
+                return self.supports("mechanism-mlkem")
             case _:
                 pass
 
