@@ -1,5 +1,6 @@
 import base64
 import filecmp
+import os
 import random
 import re
 import string
@@ -7,6 +8,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
 import tdfs
 from abac import Attribute
@@ -240,6 +243,7 @@ def looks_like_430(manifest: tdfs.Manifest):
 #### MANIFEST VALIDITY TESTS
 
 
+@pytest.mark.stage1
 def test_manifest_validity(
     encrypt_sdk: tdfs.SDK,
     in_focus: set[tdfs.SDK],
@@ -254,6 +258,42 @@ def test_manifest_validity(
     )
 
     tdfs.validate_manifest_schema(ct_file)
+
+
+@pytest.mark.stage1
+@pytest.mark.no_audit_logs
+def test_inline_manifest_validity(
+    encrypt_sdk: tdfs.SDK,
+    in_focus: set[tdfs.SDK],
+    pt_file: Path,
+    tmp_path: Path,
+):
+    """TDF-JSON manifests follow the same schema as archive ones."""
+    if not in_focus & {encrypt_sdk}:
+        pytest.skip("Not in focus")
+    if encrypt_sdk.sdk not in ("rust", "swift"):
+        pytest.skip(f"{encrypt_sdk} sdk doesn't write TDF-JSON")
+    kas_key = tmp_path / "kas.pem"
+    kas_key.write_bytes(
+        ec.generate_private_key(ec.SECP256R1())
+        .public_key()
+        .public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+    )
+    ct_file = tmp_path / "inline.tdf.json"
+    subprocess.run(
+        [encrypt_sdk.path, "encrypt", str(pt_file), str(ct_file), "json"],
+        check=True,
+        env=os.environ
+        | {
+            "TDF_KAS_PUBLIC_KEY_PATH": str(kas_key),
+            "TDF_KAS_KID": "e1",
+            "XT_WITH_ECWRAP": "true",
+        },
+    )
+    tdfs.validate_inline_manifest_schema(ct_file)
 
 
 def test_manifest_validity_with_assertions(
