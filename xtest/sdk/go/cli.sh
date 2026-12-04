@@ -12,6 +12,7 @@
 # Extended Configuration:
 #  XT_WITH_ECDSA_BINDING [boolean] - Use ECDSA binding for encryption
 #  XT_WITH_ECWRAP [boolean] - Use EC wrap for encryption/decryption
+#  XT_WITH_MLKEM [boolean] - Wrap the key to the KAS's mlkem:1024 key on encrypt
 #  XT_WITH_VERIFY_ASSERTIONS [boolean] - Verify assertions during decryption
 #  XT_WITH_ASSERTIONS [string] - Path to assertions file, or JSON encoded as string
 #  XT_WITH_ASSERTION_VERIFICATION_KEYS [string] - Path to assertion verification private key file
@@ -116,6 +117,14 @@ if [ "$1" == "supports" ]; then
       "${cmd[@]}" help policy kas-registry key create | grep -iE 'mlkem:768|mlkem:1024'
       exit $?
       ;;
+    mlkem1024-wrap)
+      # Encrypt wraps to the KAS's ML-KEM-1024 key (XT_WITH_MLKEM=true); the
+      # decrypt side is session-key-mlkem. otdfctl lists the algorithm in the
+      # --wrapping-key-algorithm enum of its encrypt help once it can parse it.
+      set -o pipefail
+      "${cmd[@]}" help encrypt | grep -F 'mlkem:1024'
+      exit $?
+      ;;
     session-key-mlkem | session-key-mlkem-768)
       # otdfctl's decrypt help enum and its --session-key-algorithm parser
       # gained mlkem:* in the same commit (opentdf/platform#3814), so the help
@@ -189,6 +198,9 @@ if [ "$1" == "encrypt" ]; then
   fi
   if [ "$XT_WITH_ECWRAP" == 'true' ]; then
     args+=(--wrapping-key-algorithm "ec:secp256r1")
+  fi
+  if [ "$XT_WITH_MLKEM" == 'true' ]; then
+    args+=(--wrapping-key-algorithm "mlkem:1024")
   fi
   if [ "$XT_WITH_ECDSA_BINDING" == "true" ]; then
     args+=(--ecdsa-binding)

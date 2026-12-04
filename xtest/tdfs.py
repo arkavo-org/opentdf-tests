@@ -78,13 +78,17 @@ def _fetch_well_known() -> dict[str, Any] | None:
         return None
 
 
-def _kas_supports_algorithm(algorithm: str) -> bool:
-    """HTTP fallback: probe km1 KAS for a specific algorithm when log is unavailable."""
-    # PQ managed keys live on km1, not the main platform KAS (KASURL/PLATFORMURL).
-    kasurl = os.getenv(
-        "KASURL5",
-        os.getenv("KASURL", os.getenv("PLATFORMURL", "http://localhost:8585")),
-    )
+def _kas_supports_algorithm(algorithm: str, kasurl: str | None = None) -> bool:
+    """HTTP fallback: probe a KAS for a specific algorithm when log is unavailable.
+
+    Defaults to km1, where PQ managed keys live; pass the main platform KAS's URL
+    to probe its static keyring instead.
+    """
+    if kasurl is None:
+        kasurl = os.getenv(
+            "KASURL5",
+            os.getenv("KASURL", os.getenv("PLATFORMURL", "http://localhost:8585")),
+        )
     parsed = urllib.parse.urlparse(kasurl)
     base = f"{parsed.scheme}://{parsed.netloc}"
     url = f"{base}/kas.AccessService/PublicKey"
@@ -223,6 +227,14 @@ feature_type = Literal[
     "session-key-mlkem-768",
     "ns_grants",
     "obligations",
+    # Encrypt writes an `mlkem-wrapped` key access object to the KAS's static
+    # ML-KEM-1024 key (XT_WITH_MLKEM=true) and decrypt rewraps it with an
+    # ML-KEM-1024 session key. Narrower than "mechanism-mlkem", which also
+    # implies ML-KEM-768 and attribute autoconfiguration.
+    "mlkem1024-wrap",
+    # Platform: the main KAS serves a static `mlkem:1024` key from its keyring
+    # (and rewraps `mlkem-wrapped` objects), independent of km1 / key management.
+    "mlkem1024-static-key",
     # Container layout per opentdf/spec: manifest.json at the zip root and the
     # payload member named by manifest.payload.url.
     "spec-container",
@@ -330,6 +342,16 @@ class PlatformFeatureSet(BaseModel):
                 # require a release that has it.
                 if session_key_fix:
                     self.features.add("session-key-mlkem")
+
+        # The main platform KAS can itself serve a static `mlkem:1024` key (the
+        # macOS action's pqc-enabled keyring), with no km1 and no managed keys.
+        # That is the whole of what test_mlkem_static.py needs from the platform,
+        # so it is a separate feature rather than "mechanism-mlkem".
+        if session_key_fix and _kas_supports_algorithm(
+            "mlkem:1024", os.getenv("PLATFORMURL", "http://localhost:8080")
+        ):
+            self.features.add("mlkem1024-static-key")
+            self.features.add("session-key-mlkem")
 
         # DPoP capabilities via well-known. Branch builds report stale semver
         # so we probe the live endpoint instead of gating by version.
@@ -656,6 +678,7 @@ class SDK:
         assert_value: str = "",
         policy_mode: str = "encrypted",
         target_mode: container_version | None = None,
+        mlkem: bool = False,
     ):
         use_ecwrap = container == "tdf-ecwrap"
         fmt = simple_container(container, self.sdk)
@@ -682,6 +705,8 @@ class SDK:
 
         if use_ecwrap:
             local_env |= {"XT_WITH_ECWRAP": "true"}
+        if mlkem:
+            local_env |= {"XT_WITH_MLKEM": "true"}
         logger.debug(f"enc [{' '.join([fmt_env(local_env)] + c)}]")
         env = dict(os.environ)
         env |= local_env

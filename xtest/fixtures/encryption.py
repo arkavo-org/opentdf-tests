@@ -40,9 +40,13 @@ class EncryptFactory:
         target_mode: tdfs.container_version | None = None,
         az: str = "",
         mime_type: str = "text/plain",
+        mlkem: bool = False,
     ) -> Path:
         attr_key = tuple(attr_values) if attr_values is not None else None
         key = (str(encrypt_sdk), container, target_mode, attr_key, az, mime_type)
+        if mlkem:
+            # Appended only when set, so existing cache keys are unchanged.
+            key += ("mlkem",)
         cached = self._cache.get(key)
         if cached is not None:
             return cached
@@ -58,6 +62,7 @@ class EncryptFactory:
             attr_values=attr_values,
             assert_value=az,
             target_mode=target_mode,
+            mlkem=mlkem,
         )
         assert ct_file.is_file()
         self._cache[key] = ct_file
