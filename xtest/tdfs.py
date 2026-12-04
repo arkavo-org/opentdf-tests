@@ -352,11 +352,8 @@ class PlatformFeatureSet(BaseModel):
         # macOS action's pqc-enabled keyring), with no km1 and no managed keys.
         # That is the whole of what test_mlkem_static.py needs from the platform,
         # so it is a separate feature rather than "mechanism-mlkem".
-        if (self.semver is None or self.semver >= (0, 29, 0)) and (
-            _kas_supports_algorithm(
-                "mlkem:1024",
-                os.getenv("PLATFORMURL", "http://localhost:8080"),
-            )
+        if session_key_fix and _kas_supports_algorithm(
+            "mlkem:1024", os.getenv("PLATFORMURL", "http://localhost:8080")
         ):
             self.features.add("mlkem1024-static-key")
             self.features.add("session-key-mlkem")
