@@ -81,6 +81,8 @@ def test_key_mapping_multiple_mechanisms(
     if not in_focus & {encrypt_sdk, decrypt_sdk}:
         pytest.skip("Not in focus")
     tdfs.skip_if_unsupported(encrypt_sdk, "autoconfigure")
+    # e1 is an EC key, which the encrypting SDK wraps to
+    tdfs.skip_if_unsupported(encrypt_sdk, "ecwrap")
     pfs = tdfs.get_platform_features()
     tdfs.skip_connectrpc_skew(encrypt_sdk, decrypt_sdk, pfs)
     tdfs.skip_hexless_skew(encrypt_sdk, decrypt_sdk)
@@ -918,6 +920,8 @@ def test_autoconfigure_key_management_two_kas_two_keys(
         pytest.skip("Not in focus")
     tdfs.skip_if_unsupported(encrypt_sdk, "key_management")
     tdfs.skip_if_unsupported(encrypt_sdk, "autoconfigure")
+    # The km2 key is EC, which the encrypting SDK wraps to
+    tdfs.skip_if_unsupported(encrypt_sdk, "ecwrap")
     skip_dspx2457(encrypt_sdk)
     pfs = tdfs.get_platform_features()
     tdfs.skip_connectrpc_skew(encrypt_sdk, decrypt_sdk, pfs)
